@@ -319,6 +319,7 @@ type fakeAPI struct {
 	polls         []*poll
 	pulls         []*github.PullRequest // served for .../commits/<sha>/pulls
 	noCommit      bool                  // answer .../commits/<sha>/pulls as for a commit GitHub does not have
+	pullsFail     bool                  // answer .../commits/<sha>/pulls with a server error
 	noWorkflows   bool                  // answer .../actions/workflows with an empty list
 	defaultBranch string                // served for the repository; "" answers with an error
 	requests      []*http.Request
@@ -341,6 +342,8 @@ func (f *fakeAPI) handle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	switch {
+	case strings.HasSuffix(r.URL.Path, "/pulls") && f.pullsFail:
+		http.Error(w, "boom", http.StatusInternalServerError)
 	case strings.HasSuffix(r.URL.Path, "/pulls") && f.noCommit:
 		http.Error(w, `{"message": "No commit found for SHA"}`, http.StatusUnprocessableEntity)
 	case strings.HasSuffix(r.URL.Path, "/pulls"):
@@ -1110,7 +1113,7 @@ func TestRun(t *testing.T) {
 		}
 	})
 
-	t.Run("a commit without checks that GitHub does not have is an error", func(t *testing.T) {
+	t.Run("a commit without checks that GitHub does not have is an error and not recorded", func(t *testing.T) {
 		dir, _, _ := initRepo(t, remote)
 		t.Chdir(dir)
 		stateDir := t.TempDir()
@@ -1124,8 +1127,8 @@ func TestRun(t *testing.T) {
 		if !errors.Is(err, errNoChecks) || !strings.Contains(err.Error(), "was the commit pushed?") {
 			t.Fatalf("run() = %v, want errNoChecks", err)
 		}
-		if entries, _ := os.ReadDir(stateDir); len(entries) != 1 {
-			t.Errorf("watch files = %v, want the failed build", entries)
+		if entries, _ := os.ReadDir(stateDir); len(entries) != 0 {
+			t.Errorf("watch files left behind for a commit that was never pushed: %v", entries)
 		}
 	})
 

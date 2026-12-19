@@ -251,7 +251,15 @@ func run(sha, branch, repo string, ifRerun bool, interval, appearTimeout, timeou
 	if errors.Is(err, errNoChecks) {
 		// Listing the pull requests of a commit fails when GitHub does not
 		// have it, for example because it was not pushed.
-		if prURL, prErr := findPullRequest(ctx, client, owner, repo, sha); prErr == nil {
+		prURL, prErr := findPullRequest(ctx, client, owner, repo, sha)
+		if prErr != nil && commitNotFound(prErr) {
+			// The push never arrived: the pre-push hook runs before
+			// the remote can reject it. There is no build to show, so
+			// forget it, but still report the error to the terminal.
+			rec.remove()
+			return err
+		}
+		if prErr == nil {
 			// The commit was pushed but no workflow ran for it, for
 			// example because they only run for pull requests or on
 			// other branches. Only show it when a pull request can be

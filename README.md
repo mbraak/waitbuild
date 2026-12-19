@@ -94,7 +94,9 @@ status in state `failure` or `error` counts as a failed check.
 A repository without GitHub Actions workflows is fine: waitbuild then waits for
 commit statuses and check runs only. When nothing at all is reported within
 `-appear-timeout` (3 minutes by default) it gives up. That is only reported as
-an error when GitHub does not have the commit (was it pushed?). Otherwise the
+an error when GitHub does not have the commit (was it pushed?), and even then
+the build is removed from the menu bar app: the pre-push hook starts waitbuild
+before the remote can reject the push. Otherwise the
 repository has no CI, or its workflows do not run for this push, for example
 because they only run for pull requests or on pushes to `master`: waitbuild
 exits with 0 and the build is not shown in the menu bar app. The exception is a
